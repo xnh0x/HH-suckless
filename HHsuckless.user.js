@@ -1999,9 +1999,10 @@ const local_now_ts = Math.floor(Date.now() / 1000);
                             clickOnElement($sweepOk.get(0));
                             return;
                         }
-                        const $relicClaim = $('#labyrinth_reward_popup button.claim-relic-btn.blue_button_L');
-                        if ($relicClaim.length) {
-                            clickOnElement($relicClaim.get(0));
+                        const $relics = $('#labyrinth_reward_popup .cards-container .relic-container');
+                        if ($relics.length) {
+                            const $relicButton = pickRelic($relics).find('button.claim-relic-btn.blue_button_L');
+                            clickOnElement($relicButton.get(0));
                             return;
                         }
                         // don't try to go to the next fight before taking a relic
@@ -2031,6 +2032,58 @@ const local_now_ts = Math.floor(Date.now() / 1000);
                 }
             });
             observer.observe($(`.floor-container[floor_number="${floor.id}"]`).parent().get(0), {childList: true, subtree: true});
+
+            function pickRelic($relics) {
+                let bestRelic = undefined;
+                let bestRating = 0;
+                $relics.each(function(){
+                    const rating = getRating($(this));
+                    if (rating > bestRating) {
+                        bestRating = rating;
+                        bestRelic = $(this);
+                    }
+                });
+                return bestRelic;
+
+                function getRating($relic) {
+                    return 5 * getRank($relic) + getRarity($relic);
+
+                    function getRank($relic) {
+                        const name = $relic.find('.relic-name').text();
+                        const notSingleGirl = $relic.find('.relic-infos .girl-image').length === 0;
+                        let rank = 50;
+                        // looks like jank but it's easier to swap lines instead of rewriting fixed values
+                        if (name.startsWith(GT.design.team_protective_name)) return rank; rank--; // Protective Bubble
+                        if (name.startsWith(GT.design.team_healthy_name)) return rank; rank--; // Vigorous Motivation
+                        if (name.startsWith(GT.design.girl_dodge_name)) return rank; rank--; // Duck Master
+                        if (name.startsWith(GT.design.girl_double_attack_name)) return rank; rank--; // Double Attack
+                        if (name.startsWith(GT.design.team_executioner_name)) return rank; rank--; // Finish Move
+                        if (name.startsWith(GT.design.team_egoist_name) && notSingleGirl) return rank; rank--; // Egoist
+                        if (name.startsWith(GT.design.team_impactful_name) && notSingleGirl) return rank; rank--; // Impactful
+                        if (name.startsWith(GT.design.team_impactful_back_name)) return rank; rank--; // Attack from the Back
+                        if (name.startsWith(GT.design.team_defender_frontline_name)) return rank; rank--; // Front defender
+                        if (name.startsWith(GT.design.team_critical_expectation_name)) return rank; rank--; // Critical Expectation
+                        if (name.startsWith(GT.design.team_critical_name) && notSingleGirl) return rank; rank--; // Critical Thinking
+                        if (name.startsWith(GT.design.girl_leech_name)) return rank; rank--; // Ego Rebound
+                        if (name.startsWith(GT.design.team_rejuvenation_name)) return rank; rank--; // Rejuvenation
+                        if (name.startsWith(GT.design.team_defender_name) && notSingleGirl) return rank; rank--; // Defender of the Haremverse
+                        if (name.startsWith(GT.design.team_impactful_name)) return rank; rank--; // Impactful one girl
+                        if (name.startsWith(GT.design.team_egoist_name)) return rank; rank--; // Egoist one girl
+                        if (name.startsWith(GT.design.team_critical_name)) return rank; rank--; // Critical Thinking one girl
+                        if (name.startsWith(GT.design.team_defender_name)) return rank; rank--; // Defender of the Haremverse one girl
+                        // anything else
+                        return rank;
+                    }
+
+                    function getRarity($relic) {
+                        if ($relic.hasClass('mythic-relic')) return 5;
+                        if ($relic.hasClass('legendary-relic')) return 4;
+                        if ($relic.hasClass('epic-relic')) return 3;
+                        if ($relic.hasClass('rare-relic')) return 2;
+                        return 1; // common-relic
+                    }
+                }
+            }
 
             function getHexValues() {
                 switch (Storage.labPathStrategy()) {
