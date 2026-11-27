@@ -118,7 +118,13 @@ const local_now_ts = Math.floor(Date.now() / 1000);
             I18n: { getLang },
         },
         hhPlusPlusConfig,
+        number_reduce,
         server_now_ts,
+        shared: {
+            Hero,
+            animations: { loadingAnimation },
+            general: { hh_ajax },
+        }
     } = unsafeWindow;
 
     const bind = (obj, methodName) => obj[methodName].bind(obj);
@@ -582,6 +588,7 @@ const local_now_ts = Math.floor(Date.now() / 1000);
          *     - space bar shortcut
          * - PoA/PoR
          *     - hide reminder
+         *     - add buttons to play pachinko to spend money tasks
          * - DP
          *     - hide reminder
          */
@@ -2316,7 +2323,69 @@ const local_now_ts = Math.floor(Date.now() / 1000);
     }
 
     function PoA() {
-        preventAutoPopup(['a.pass-reminder'], '#pass_reminder_popup', '#pass_reminder_popup close.closable')
+        let {
+            event_data: {
+                current_progression,
+                current_tier: {
+                    objective: {
+                        identifier,
+                        name: objective_name
+                    },
+                    objective_target,
+                },
+            }
+        } = unsafeWindow;
+
+        preventAutoPopup(['a.pass-reminder'], '#pass_reminder_popup', '#pass_reminder_popup close.closable');
+
+        if (identifier === 'spend_sc') {
+            doASAP(addSpendMoneyButtons, `#poa-content .objective .goal`);
+        }
+
+        function addSpendMoneyButtons() {
+
+            const $buttons = $(`#poa-content .objective .buttons`);
+            $buttons.empty();
+
+            const $gp1 = $(`<button style="width: 50%" class="blue_button_L">GPx1</button>`);
+            $gp1.on('click', { what: "pachinko1", how_many: 1 }, playPachinko);
+            $buttons.append($gp1);
+
+            const $gp10 = $(`<button style="width: 50%" class="blue_button_L">GPx10</button>`);
+            $gp10.on('click', { what: "pachinko1", how_many: 10 }, playPachinko);
+            $buttons.append($gp10);
+
+            const $eqp1 = $(`<button class="blue_button_L">EqPx1</button>`);
+            $eqp1.on('click', { what: "pachinko6", how_many: 1 }, playPachinko);
+            $buttons.append($eqp1);
+
+            function playPachinko(e) {
+                loadingAnimation.start();
+                hh_ajax(
+                    {
+                        class: "Pachinko",
+                        action: "play",
+                        what: e.data.what,
+                        how_many: e.data.how_many,
+                        orbs: "", // empty to pay with money
+                    },
+                    function (data) {
+                        loadingAnimation.stop();
+                        Hero.updates(data.hero_changes);
+                        if (data.objective_points?.path_event?.name === objective_name) {
+                            current_progression += data.objective_points.path_event.points_gained;
+                            $(`#poa-content .objective .status`).text(
+                                `${number_reduce(current_progression)} / ${number_reduce(objective_target)}`
+                            );
+                            if (current_progression >= objective_target) {
+                                window.location.reload();
+                            }
+                        }
+                    }
+                );
+                return false;
+            }
+        }
     }
 
     function DP() {
